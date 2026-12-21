@@ -1,11 +1,3 @@
-I see it now — the code got messed up when we edited it. The `const APP_ID` line is missing, that's why Find only finds `APP_ID` on line 43.
-
-Easiest fix: *replace the whole file again* with the clean, fixed version. No more small edits.
-
-*Do this:*
-
-1. In that same edit box, press *Ctrl + A* to select ALL, then *Delete* — box empty
-2. Copy this new clean code (with APP_ID = 1089 already fixed) and paste with *Ctrl + V*:
 <!DOCTYPE html>
 <html>
 <head>
@@ -16,72 +8,109 @@ body{font-family:Arial;background:#0f172a;color:white;text-align:center;padding:
 .card{background:#1e293b;padding:20px;border-radius:15px;max-width:450px;margin:auto}
 button{background:#ef4444;color:white;border:none;padding:14px 20px;border-radius:10px;font-size:16px;width:100%;margin:8px 0;cursor:pointer}
 button.green{background:#22c55e}
+button.gray{background:#475569}
 input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none;box-sizing:border-box}
+.small{font-size:12px;color:#94a3b8}
+.err{color:#f87171;font-size:13px}
+.ok{color:#4ade80;font-size:13px}
+.trade{font-size:13px;text-align:left;background:#0f172a;padding:10px;border-radius:8px;margin-top:10px}
 </style>
 </head>
 <body>
 <div class="card">
 <h1>Kareeh Trader</h1>
-<p>3rd party app built on Deriv API. Not affiliated with Deriv.</p>
+<p class="small">3rd party app built on Deriv API. Not affiliated with Deriv.</p>
+
 <div id="loginBox">
-<p>Paste your Deriv API Token:</p>
-<input id="tokenInput" placeholder="Paste token here">
+<p>Paste your Deriv API Token (starts with a1-):</p>
+<input id="tokenInput" placeholder="Paste token here" autocomplete="off">
 <button onclick="loginToken()">Login with Token</button>
-<p style="font-size:12px">Token stays only in your browser. We never see it.</p>
+<p id="loginErr" class="err"></p>
+<p class="small">Token stays only in your browser. Never share it.<br>Get it from: Deriv App > Account Settings > API Token<br>Tick: Read, Trade, Payments, Account management</p>
 </div>
+
 <div id="dash" style="display:none">
 <h2>Balance: <span id="bal">--</span></h2>
-<p>Account: <span id="acc"></span></p>
+<p>Account: <span id="acc">--</span> | <span id="status">Connecting...</span></p>
 <label>Market</label>
 <select id="market">
 <option value="R_100">Volatility 100 (1s)</option>
 <option value="R_75">Volatility 75 (1s)</option>
 <option value="R_50">Volatility 50 (1s)</option>
+<option value="R_25">Volatility 25 (1s)</option>
+<option value="R_10">Volatility 10 (1s)</option>
 </select>
 <label>Stake ($)</label>
-<input id="stake" value="1" type="number">
+<input id="stake" value="1" type="number" min="0.35" step="0.1">
 <label>Duration (ticks)</label>
-<input id="dur" value="5" type="number">
-<button class="green" onclick="buyTrade('CALL')">Buy RISE</button>
-<button onclick="buyTrade('PUT')">Buy FALL</button>
+<input id="dur" value="5" type="number" min="1" max="10">
+<button class="green" onclick="buyTrade('CALL')">Buy RISE ▲</button>
+<button onclick="buyTrade('PUT')">Buy FALL ▼</button>
 <p id="result"></p>
-<button onclick="logout()">Logout</button>
+<div id="history"></div>
+<button class="gray" onclick="logout()">Logout / Change Token</button>
 </div>
 </div>
+
 <script>
 const APP_ID = "1089";
 let ws, token = localStorage.getItem("deriv_token");
+
 function loginToken(){
-  token = document.getElementById("tokenInput").value.trim();
-  if(!token){ alert("Paste token first"); return; }
-  localStorage.setItem("deriv_token", token);
+  const v = document.getElementById("tokenInput").value.trim();
+  if(!v){ document.getElementById("loginErr").innerText = "Paste token first"; return; }
+  if(!v.startsWith("a1-")){ document.getElementById("loginErr").innerText = "That is NOT a Deriv token. Deriv tokens start with a1- . Do not use a GitHub pat_ token."; return; }
+  localStorage.setItem("deriv_token", v);
   location.reload();
 }
-function logout(){ localStorage.clear(); location.reload(); }
+function logout(){ localStorage.removeItem("deriv_token"); location.reload(); }
+
 if(token){
   document.getElementById("loginBox").style.display="none";
   document.getElementById("dash").style.display="block";
+  connect();
+}
+function connect(){
   ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id="+APP_ID);
-  ws.onopen = ()=> ws.send(JSON.stringify({authorize: token}));
+  ws.onopen = ()=>{
+    document.getElementById("status").innerText = "Connected, authorizing...";
+    ws.send(JSON.stringify({authorize: token}));
+  };
   ws.onmessage = (msg)=>{
     const data = JSON.parse(msg.data);
-    if(data.authorize){ document.getElementById("acc").innerText = data.authorize.loginid; ws.send(JSON.stringify({balance:1, subscribe:1})); }
-    if(data.balance){ document.getElementById("bal").innerText = data.balance.balance + " " + data.balance.currency; }
-    if(data.buy){ document.getElementById("result").innerText = "Trade placed! ID: " + data.buy.contract_id + " Price: " + data.buy.buy_price; }
-    if(data.error){ document.getElementById("result").innerText = "Error: " + data.error.message; }
+    if(data.error){
+      document.getElementById("result").innerHTML = "<span class='err'>Error: "+data.error.message+" (Code: "+data.error.code+")</span>";
+      document.getElementById("status").innerText = "Auth failed";
+      if(data.error.code === "InvalidToken"){
+        document.getElementById("result").innerHTML += "<br><span class='err'>Token invalid or expired. Create a new one in Deriv with ALL permissions and login again.</span>";
+      }
+      return;
+    }
+    if(data.authorize){
+      document.getElementById("acc").innerText = data.authorize.loginid;
+      document.getElementById("status").innerText = "Authorized ✓";
+      ws.send(JSON.stringify({balance:1, subscribe:1}));
+      ws.send(JSON.stringify({proposal_open_contract:1, subscribe:1}));
+    }
+    if(data.balance){
+      document.getElementById("bal").innerText = data.balance.balance + " " + data.balance.currency;
+    }
+    if(data.buy){
+      document.getElementById("result").innerHTML = "<span class='ok'>Trade placed! ID: "+data.buy.contract_id+" Price: $"+data.buy.buy_price+"</span>";
+      document.getElementById("history").innerHTML = "<div class='trade'>Last trade: ID "+data.buy.contract_id+" | $"+data.buy.buy_price+"</div>" + document.getElementById("history").innerHTML;
+    }
   };
+  ws.onerror = ()=>{ document.getElementById("status").innerText = "Connection error - check internet"; };
+  ws.onclose = ()=>{ document.getElementById("status").innerText = "Disconnected"; };
 }
 function buyTrade(type){
+  if(!ws || ws.readyState !== 1){ document.getElementById("result").innerText = "Not connected yet, wait a moment..."; return; }
   const stake = document.getElementById("stake").value;
   const dur = document.getElementById("dur").value;
   const symbol = document.getElementById("market").value;
-  ws.send(JSON.stringify({buy:1, price: stake, parameters:{amount: stake, basis:"stake", contract_type: type, currency:"USD", duration: dur, duration_unit:"t", symbol: symbol}}));
+  ws.send(JSON.stringify({buy:1, price: stake, parameters:{amount: stake, basis:"stake", contract_type: type, currency:"USD", duration: parseInt(dur), duration_unit:"t", symbol: symbol}}));
   document.getElementById("result").innerText = "Placing trade...";
 }
 </script>
 </body>
 </html>
-3. Click *Commit changes*
-4. Wait 1 minute, open Kareeh Trader, click *Logout*, then login again with your new `a1-...` token (the `kareeh2` one)
-
-Do the `Ctrl + A` + Delete now — tell me when the box is empty and ready to paste.
