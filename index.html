@@ -1,3 +1,11 @@
+I see it now — the code got messed up when we edited it. The `const APP_ID` line is missing, that's why Find only finds `APP_ID` on line 43.
+
+Easiest fix: *replace the whole file again* with the clean, fixed version. No more small edits.
+
+*Do this:*
+
+1. In that same edit box, press *Ctrl + A* to select ALL, then *Delete* — box empty
+2. Copy this new clean code (with APP_ID = 1089 already fixed) and paste with *Ctrl + V*:
 <!DOCTYPE html>
 <html>
 <head>
@@ -41,7 +49,7 @@ input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none;
 </div>
 </div>
 <script>
-ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id="+APP_ID);
+const APP_ID = "1089";
 let ws, token = localStorage.getItem("deriv_token");
 function loginToken(){
   token = document.getElementById("tokenInput").value.trim();
@@ -53,7 +61,7 @@ function logout(){ localStorage.clear(); location.reload(); }
 if(token){
   document.getElementById("loginBox").style.display="none";
   document.getElementById("dash").style.display="block";
-  ws = new WebSocket("wss://ws.binaryws.com/websockets/v3?app_id="+APP_ID);
+  ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id="+APP_ID);
   ws.onopen = ()=> ws.send(JSON.stringify({authorize: token}));
   ws.onmessage = (msg)=>{
     const data = JSON.parse(msg.data);
@@ -73,3 +81,7 @@ function buyTrade(type){
 </script>
 </body>
 </html>
+3. Click *Commit changes*
+4. Wait 1 minute, open Kareeh Trader, click *Logout*, then login again with your new `a1-...` token (the `kareeh2` one)
+
+Do the `Ctrl + A` + Delete now — tell me when the box is empty and ready to paste.
