@@ -41,7 +41,7 @@ input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none;
 </div>
 </div>
 <script>
-const APP_ID = "351tcDFJV8d2Ggvu6nTez";
+ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id="+APP_ID);
 let ws, token = localStorage.getItem("deriv_token");
 function loginToken(){
   token = document.getElementById("tokenInput").value.trim();
