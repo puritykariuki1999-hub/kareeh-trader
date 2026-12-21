@@ -41,7 +41,7 @@ input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none}
 <script>
 const APP_ID = "351tcDFJV8d2Ggvu6nTez";
 let ws, token;
-function login(){ window.location.href = "https://oauth.deriv.com/oauth2/authorize?app_id="+APP_ID+"&redirect_uri=https%3A%2F%2Fkareeh-trader.vercel.app%2F&l=en&brand=deriv"; }
+function login(){ window.location.href = "https://oauth.deriv.com/oauth2/authorize?app_id="+APP_ID+"&l=en&brand=deriv"; }
 function logout(){ localStorage.clear(); location.reload(); }
 const params = new URLSearchParams(window.location.search);
 if(params.get("token1")){ token = params.get("token1"); localStorage.setItem("deriv_token", token); window.history.replaceState({}, "", "/"); }
