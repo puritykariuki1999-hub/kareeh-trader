@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Kareeh Trader</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{font-family:Arial;background:#0f172a;color:white;text-align:center;padding:20px}
+.card{background:#1e293b;padding:20px;border-radius:15px;max-width:450px;margin:auto}
+button{background:#ef4444;color:white;border:none;padding:14px 20px;border-radius:10px;font-size:16px;width:100%;margin:8px 0;cursor:pointer}
+button.green{background:#22c55e}
+input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Kareeh Trader</h1>
+<p>3rd party app built on Deriv API. Not affiliated with Deriv.</p>
+<div id="loginBox">
+<button onclick="login()">Login with Deriv</button>
+<p style="font-size:12px">You will login on Deriv's official site. We never see your password.</p>
+</div>
+<div id="dash" style="display:none">
+<h2>Balance: <span id="bal">--</span></h2>
+<p>Account: <span id="acc"></span></p>
+<label>Market</label>
+<select id="market">
+<option value="R_100">Volatility 100 (1s)</option>
+<option value="R_75">Volatility 75 (1s)</option>
+<option value="R_50">Volatility 50 (1s)</option>
+</select>
+<label>Stake ($)</label>
+<input id="stake" value="1" type="number">
+<label>Duration (ticks)</label>
+<input id="dur" value="5" type="number">
+<button class="green" onclick="buyTrade('CALL')">Buy RISE</button>
+<button onclick="buyTrade('PUT')">Buy FALL</button>
+<p id="result"></p>
+<button onclick="logout()">Logout</button>
+</div>
+</div>
+<script>
+const APP_ID = "351tcDFJV8d2Ggvu6nTez";
+let ws, token;
+function login(){ window.location.href = "https://oauth.deriv.com/oauth2/authorize?app_id="+APP_ID+"&l=en&brand=deriv"; }
+function logout(){ localStorage.clear(); location.reload(); }
+const params = new URLSearchParams(window.location.search);
+if(params.get("token1")){ token = params.get("token1"); localStorage.setItem("deriv_token", token); window.history.replaceState({}, "", "/"); }
+token = token || localStorage.getItem("deriv_token");
+if(token){
+  document.getElementById("loginBox").style.display="none";
+  document.getElementById("dash").style.display="block";
+  ws = new WebSocket("wss://ws.binaryws.com/websockets/v3?app_id="+APP_ID);
+  ws.onopen = ()=> ws.send(JSON.stringify({authorize: token}));
+  ws.onmessage = (msg)=>{
+    const data = JSON.parse(msg.data);
+    if(data.authorize){ document.getElementById("acc").innerText = data.authorize.loginid; ws.send(JSON.stringify({balance:1, subscribe:1})); }
+    if(data.balance){ document.getElementById("bal").innerText = data.balance.balance + " " + data.balance.currency; }
+    if(data.buy){ document.getElementById("result").innerText = "Trade placed! ID: " + data.buy.contract_id + " Price: " + data.buy.buy_price; }
+    if(data.error){ document.getElementById("result").innerText = "Error: " + data.error.message; }
+  };
+}
+function buyTrade(type){
+  const stake = document.getElementById("stake").value;
+  const dur = document.getElementById("dur").value;
+  const symbol = document.getElementById("market").value;
+  ws.send(JSON.stringify({buy:1, price: stake, parameters:{amount: stake, basis:"stake", contract_type: type, currency:"USD", duration: dur, duration_unit:"t", symbol: symbol}}));
+  document.getElementById("result").innerText = "Placing trade...";
+}
+</script>
+</body>
+</html>
